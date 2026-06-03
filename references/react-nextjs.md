@@ -1,34 +1,34 @@
-# ScrollFilm — React / Next.js implementation
+# ScrollFilm — Implementación React / Next.js
 
-Two complete, copy-pasteable components, derived from real production landing pages. Both render the
-full pattern (scrub + loading overlay + sections + dots + progress bar). Pick the one matching the
-technique you chose in SKILL.md. Adapt colors, copy and sections to the user's brand; keep the
-engine intact.
+Dos componentes completos, listos para copiar y pegar, derivados de landings reales en producción.
+Ambos renderizan el patrón completo (scrub + overlay de carga + secciones + dots + barra de
+progreso). Elige el que corresponda a la técnica que decidiste en SKILL.md. Adapta colores, copy y
+secciones a la marca del usuario; mantén el motor intacto.
 
-Both are Client Components (`'use client'`). In Next.js App Router, put them under `app/` and render
-from a `page.tsx`. No external deps for the video version; the frame version optionally uses GSAP
-but a no-dependency variant is included too.
+Ambos son Client Components (`'use client'`). En el App Router de Next.js, ponlos bajo `app/` y
+renderízalos desde un `page.tsx`. La versión de video no tiene dependencias externas; la de frames
+opcionalmente usa GSAP, pero también se incluye una variante sin dependencias.
 
-## Table of contents
-- [Shared helpers](#shared-helpers)
-- [Section data model](#section-data-model)
-- [Technique A — Video scrubbing](#technique-a--video-scrubbing)
-- [Technique B — Frame sequence (canvas)](#technique-b--frame-sequence-canvas)
-- [Wiring it into a page](#wiring-it-into-a-page)
+## Tabla de contenidos
+- [Helpers compartidos](#helpers-compartidos)
+- [Modelo de datos de sección](#modelo-de-datos-de-sección)
+- [Técnica A — Scrubbing de video](#técnica-a--scrubbing-de-video)
+- [Técnica B — Secuencia de frames (canvas)](#técnica-b--secuencia-de-frames-canvas)
+- [Cómo conectarlo a una página](#cómo-conectarlo-a-una-página)
 
 ---
 
-## Shared helpers
+## Helpers compartidos
 
-Both techniques use these. Put them at the top of the component file (or a `lib/scrollfilm.ts`).
+Ambas técnicas los usan. Ponlos al inicio del archivo del componente (o en un `lib/scrollfilm.ts`).
 
 ```ts
 export function clamp(v: number, min: number, max: number) {
   return Math.min(Math.max(v, min), max);
 }
 
-// Opacity for a section active between `start` and `end` (in 0..1 progress space),
-// fading in/out over `fade` of progress at each edge.
+// Opacidad para una sección activa entre `start` y `end` (en espacio de progreso 0..1),
+// con fade de entrada/salida a lo largo de `fade` de progreso en cada borde.
 export function sectionOpacity(start: number, end: number, progress: number, fade = 0.04): number {
   if (progress <= start || progress >= end) return 0;
   const inPct = start + fade;
@@ -38,17 +38,17 @@ export function sectionOpacity(start: number, end: number, progress: number, fad
   return 1;
 }
 
-// Subtle parallax: how far (px) to translate the section as progress moves through its range.
+// Parallax sutil: cuánto (px) trasladar la sección a medida que el progreso recorre su rango.
 export function sectionY(start: number, end: number, progress: number, range = 40): number {
   const mid = (start + end) / 2;
   return ((progress - mid) / (end - start)) * range;
 }
 ```
 
-## Section data model
+## Modelo de datos de sección
 
-A section is content shown over the film during a scroll-progress window. `side` keeps text off the
-video's subject.
+Una sección es contenido que se muestra sobre el video durante una ventana del progreso del scroll.
+`side` mantiene el texto fuera del sujeto del video.
 
 ```tsx
 import type { ReactNode } from 'react';
@@ -58,24 +58,26 @@ export type Side = 'left' | 'right' | 'center' | 'full';
 export interface Section {
   id: string;
   side: Side;
-  start: number; // 0..1 progress where it begins appearing
-  end: number;   // 0..1 progress where it's gone
+  start: number; // progreso 0..1 donde empieza a aparecer
+  end: number;   // progreso 0..1 donde ya desapareció
   content: ReactNode;
 }
 
-// Example — tune ranges so sections don't overlap awkwardly; leave small gaps for clean handoffs.
+// Ejemplo — ajusta los rangos para que las secciones no se solapen feo; deja pequeños huecos
+// para transiciones limpias.
 const SECTIONS: Section[] = [
-  { id: 'hero',  side: 'left',  start: -0.04, end: 0.24, content: <h1 className="text-6xl font-bold text-white">Your headline.</h1> },
-  { id: 'two',   side: 'right', start: 0.30,  end: 0.54, content: <h2 className="text-5xl text-white">Second beat.</h2> },
-  { id: 'cta',   side: 'left',  start: 0.78,  end: 1.0,  content: <h2 className="text-5xl text-white">Ready?</h2> },
+  { id: 'hero',  side: 'left',  start: -0.04, end: 0.24, content: <h1 className="text-6xl font-bold text-white">Tu titular.</h1> },
+  { id: 'two',   side: 'right', start: 0.30,  end: 0.54, content: <h2 className="text-5xl text-white">Segundo beat.</h2> },
+  { id: 'cta',   side: 'left',  start: 0.78,  end: 1.0,  content: <h2 className="text-5xl text-white">¿Listo?</h2> },
 ];
 ```
 
 ---
 
-## Technique A — Video scrubbing
+## Técnica A — Scrubbing de video
 
-One `.mp4`, seeked on scroll. Best for desktop-first/quick builds. No dependencies.
+Un `.mp4`, al que se le hace seek según el scroll. Ideal para escritorio primero / builds rápidos.
+Sin dependencias.
 
 ```tsx
 'use client';
@@ -84,12 +86,12 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { clamp, sectionOpacity, sectionY, type Section } from '@/lib/scrollfilm';
 
 interface ScrollFilmVideoProps {
-  src: string;            // e.g. "/hero.mp4"
-  poster?: string;        // shown before metadata loads — important on iOS
+  src: string;            // p. ej. "/hero.mp4"
+  poster?: string;        // se muestra antes de cargar la metadata — importante en iOS
   sections: Section[];
-  bg?: string;            // background color of container + overlay, e.g. "#0D3035"
-  accent?: string;        // dots / progress / loading bar color, e.g. "#4AABCA"
-  scrollVh?: number;      // height of the scroll container in vh; taller = slower scrub (default 500)
+  bg?: string;            // color de fondo del contenedor + overlay, p. ej. "#0D3035"
+  accent?: string;        // color de dots / progreso / barra de carga, p. ej. "#4AABCA"
+  scrollVh?: number;      // alto del contenedor de scroll en vh; más alto = scrub más lento (def. 500)
 }
 
 export function ScrollFilmVideo({
@@ -104,7 +106,7 @@ export function ScrollFilmVideo({
   const [loadPct, setLoadPct] = useState(0);
   const [overlayVisible, setOverlayVisible] = useState(true);
 
-  // scroll → scrub. Coalesce scroll events with rAF so we never seek more than once per frame.
+  // scroll → scrub. Agrupamos los eventos de scroll con rAF para no hacer seek más de una vez por frame.
   const updateProgress = useCallback(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -130,8 +132,8 @@ export function ScrollFilmVideo({
     };
   }, [updateProgress]);
 
-  // readiness — readyState>=1 means duration is known. Listen to several events AND poll, because
-  // on some browsers a single event may never fire.
+  // listo — readyState>=1 significa que la duración ya se conoce. Escuchamos varios eventos Y
+  // hacemos polling, porque en algunos navegadores un solo evento puede no dispararse nunca.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -151,7 +153,8 @@ export function ScrollFilmVideo({
     };
   }, []);
 
-  // loading bar: ease to 90% on a timer (perceived progress), then jump to 100% when ready & fade.
+  // barra de carga: avanza hasta 90% por temporizador (progreso percibido), luego salta a 100%
+  // cuando está lista y se desvanece.
   useEffect(() => {
     let raf: number;
     let start: number | null = null;
@@ -183,7 +186,7 @@ export function ScrollFilmVideo({
           <source src={src} type="video/mp4" />
         </video>
 
-        {/* Loading overlay */}
+        {/* Overlay de carga */}
         {overlayVisible && (
           <div
             className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 transition-opacity duration-500"
@@ -192,11 +195,11 @@ export function ScrollFilmVideo({
             <div className="w-48 h-0.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.1)' }}>
               <div className="h-full rounded-full transition-[width] duration-200" style={{ width: `${loadPct}%`, background: accent }} />
             </div>
-            <p className="text-[11px] tracking-[2px] uppercase" style={{ color: `${accent}66` }}>Loading</p>
+            <p className="text-[11px] tracking-[2px] uppercase" style={{ color: `${accent}66` }}>Cargando</p>
           </div>
         )}
 
-        {/* Sections */}
+        {/* Secciones */}
         {sections.map((s) => {
           const opacity = sectionOpacity(s.start, s.end, progress);
           const y = sectionY(s.start, s.end, progress);
@@ -215,12 +218,12 @@ export function ScrollFilmVideo({
           );
         })}
 
-        {/* Progress bar */}
+        {/* Barra de progreso */}
         <div className="absolute bottom-0 left-0 right-0 h-px" style={{ background: 'rgba(255,255,255,0.05)' }}>
           <div className="h-full transition-all duration-75" style={{ width: `${progress * 100}%`, background: `${accent}80` }} />
         </div>
 
-        {/* Navigation dots */}
+        {/* Dots de navegación */}
         <div className="absolute right-6 top-1/2 -translate-y-1/2 flex flex-col gap-2 z-20">
           {sections.map((s, i) => {
             const mid = (s.start + s.end) / 2;
@@ -240,7 +243,7 @@ export function ScrollFilmVideo({
                   background: active ? accent : 'rgba(255,255,255,0.25)',
                   boxShadow: active ? `0 0 8px ${accent}` : 'none',
                 }}
-                aria-label={`Go to section ${i + 1}`}
+                aria-label={`Ir a la sección ${i + 1}`}
               />
             );
           })}
@@ -253,12 +256,12 @@ export function ScrollFilmVideo({
 
 ---
 
-## Technique B — Frame sequence (canvas)
+## Técnica B — Secuencia de frames (canvas)
 
-Draws a pre-extracted JPG per scroll position. Smoothest on all devices, especially mobile. Extract
-frames first with `scripts/extract-frames.sh`. This variant uses **no dependencies** (native scroll
-+ rAF) and includes progressive batch loading, a nearest-loaded-frame fallback, and
-`prefers-reduced-motion` support.
+Dibuja un JPG pre-extraído por cada posición del scroll. Lo más suave en todos los dispositivos,
+especialmente móvil. Extrae los frames primero con `scripts/extract-frames.sh`. Esta variante no usa
+dependencias (scroll nativo + rAF) e incluye carga progresiva por lotes, un fallback al frame
+cargado más cercano y soporte de `prefers-reduced-motion`.
 
 ```tsx
 'use client';
@@ -267,8 +270,8 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { clamp, sectionOpacity, sectionY, type Section } from '@/lib/scrollfilm';
 
 interface ScrollFilmFramesProps {
-  frameCount: number;                 // total frames (printed by extract-frames.sh)
-  frameUrl: (i: number) => string;    // 0-indexed → URL, e.g. (i) => `/frames/${String(i+1).padStart(4,'0')}.jpg`
+  frameCount: number;                 // total de frames (lo imprime extract-frames.sh)
+  frameUrl: (i: number) => string;    // índice 0 → URL, p. ej. (i) => `/frames/${String(i+1).padStart(4,'0')}.jpg`
   sections: Section[];
   bg?: string;
   accent?: string;
@@ -298,8 +301,8 @@ export function ScrollFilmFrames({
     return () => mq.removeEventListener?.('change', update);
   }, []);
 
-  // progressive frame loading: first batch eagerly (sizes the canvas + shows frame 0), rest in
-  // throttled batches so we don't saturate the network.
+  // carga progresiva de frames: el primer lote de forma ansiosa (dimensiona el canvas + muestra el
+  // frame 0), el resto en lotes con throttle para no saturar la red.
   useEffect(() => {
     let cancelled = false;
     const images: HTMLImageElement[] = new Array(frameCount);
@@ -343,7 +346,7 @@ export function ScrollFilmFrames({
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [frameCount, frameUrl]);
 
-  // draw a frame, falling back to the nearest already-loaded one so scrubbing never stalls.
+  // dibuja un frame, cayendo al más cercano ya cargado para que el scrubbing nunca se trabe.
   const drawFrame = useCallback((index: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -391,7 +394,7 @@ export function ScrollFilmFrames({
     };
   }, [updateProgress]);
 
-  // loading bar
+  // barra de carga
   useEffect(() => {
     let raf: number; let start: number | null = null;
     const tick = (ts: number) => {
@@ -416,7 +419,7 @@ export function ScrollFilmFrames({
       <div className="sticky top-0 h-screen overflow-hidden">
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full object-cover" aria-hidden />
 
-        {/* legibility scrim — keeps text readable over bright footage */}
+        {/* scrim de legibilidad — mantiene el texto legible sobre footage brillante */}
         <div className="absolute inset-0 pointer-events-none" style={{
           background: 'linear-gradient(to right, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.2) 35%, transparent 60%)',
         }} />
@@ -427,7 +430,7 @@ export function ScrollFilmFrames({
             <div className="w-48 h-0.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.1)' }}>
               <div className="h-full rounded-full transition-[width] duration-200" style={{ width: `${loadPct}%`, background: accent }} />
             </div>
-            <p className="text-[11px] tracking-[2px] uppercase" style={{ color: `${accent}66` }}>Loading</p>
+            <p className="text-[11px] tracking-[2px] uppercase" style={{ color: `${accent}66` }}>Cargando</p>
           </div>
         )}
 
@@ -465,7 +468,7 @@ export function ScrollFilmFrames({
                 }}
                 className="transition-all duration-300 rounded-full cursor-pointer"
                 style={{ width: active ? 8 : 4, height: active ? 8 : 4, background: active ? accent : 'rgba(255,255,255,0.25)', boxShadow: active ? `0 0 8px ${accent}` : 'none' }}
-                aria-label={`Go to section ${i + 1}`} />
+                aria-label={`Ir a la sección ${i + 1}`} />
             );
           })}
         </div>
@@ -475,21 +478,21 @@ export function ScrollFilmFrames({
 }
 ```
 
-> **GSAP variant:** the original production frame component used GSAP `ScrollTrigger` with
-> `scrub: 0.5` for inertial smoothing and `gsap.timeline()` for the text fade/blur. The native
-> version above is dependency-free and works well; reach for GSAP only if you want the extra
-> inertia/easing or are already using it. The scrub math (`progress → frame index`) is identical.
+> **Variante con GSAP:** el componente de frames original en producción usaba `ScrollTrigger` de
+> GSAP con `scrub: 0.5` para suavizado inercial y `gsap.timeline()` para el fade/blur del texto. La
+> versión de arriba es sin dependencias y funciona bien; recurre a GSAP solo si quieres la inercia/
+> easing extra o ya lo usas. La matemática del scrub (`progreso → índice de frame`) es idéntica.
 
 ---
 
-## Wiring it into a page
+## Cómo conectarlo a una página
 
 ```tsx
 // app/page.tsx
-import { ScrollFilmVideo } from './ScrollFilmVideo'; // or ScrollFilmFrames
+import { ScrollFilmVideo } from './ScrollFilmVideo'; // o ScrollFilmFrames
 import type { Section } from '@/lib/scrollfilm';
 
-const sections: Section[] = [/* ...as in the section data model above... */];
+const sections: Section[] = [/* ...como en el modelo de datos de sección de arriba... */];
 
 export default function Page() {
   return (
@@ -506,6 +509,6 @@ export default function Page() {
 }
 ```
 
-Add a fixed navbar above and a footer below as plain elements — they're not part of the engine. Give
-the navbar a `bg-gradient-to-b from-black/60 to-transparent` (or blur) so it stays legible over the
-film.
+Agrega un navbar fijo arriba y un footer abajo como elementos normales — no son parte del motor. Dale
+al navbar un `bg-gradient-to-b from-black/60 to-transparent` (o blur) para que se mantenga legible
+sobre el video.

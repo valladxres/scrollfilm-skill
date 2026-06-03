@@ -1,25 +1,27 @@
-# ScrollFilm — Vanilla HTML/CSS/JS implementation
+# ScrollFilm — Implementación Vanilla HTML/CSS/JS
 
-Self-contained, no build step, no dependencies. Two complete files — one per technique. Drop into
-any project, open in a browser, done. Both render the full pattern (scrub + loading overlay +
-sections + dots + progress bar). Replace colors, copy and the media path with the user's brand.
+Autocontenido, sin paso de build, sin dependencias. Dos archivos completos — uno por técnica. Cópialo
+a cualquier proyecto, ábrelo en un navegador, listo. Ambos renderizan el patrón completo (scrub +
+overlay de carga + secciones + dots + barra de progreso). Reemplaza colores, copy y la ruta del medio
+con la marca del usuario.
 
-## Table of contents
-- [Technique A — Video scrubbing](#technique-a--video-scrubbing)
-- [Technique B — Frame sequence (canvas)](#technique-b--frame-sequence-canvas)
-- [Defining sections](#defining-sections)
+## Tabla de contenidos
+- [Técnica A — Scrubbing de video](#técnica-a--scrubbing-de-video)
+- [Técnica B — Secuencia de frames (canvas)](#técnica-b--secuencia-de-frames-canvas)
+- [Definir secciones](#definir-secciones)
 
-The two share the same structure and CSS; only the engine (`<script>`) and the media element differ.
+Las dos comparten la misma estructura y CSS; solo cambian el motor (`<script>`) y el elemento del medio.
 
 ---
 
-## Technique A — Video scrubbing
+## Técnica A — Scrubbing de video
 
-One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp4`.
+Un `.mp4`, al que se le hace seek según el scroll. Guárdalo como `index.html`, pon tu video en
+`./hero.mp4`.
 
 ```html
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,18 +31,18 @@ One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp
   * { margin:0; box-sizing:border-box; }
   body { background:var(--bg); font-family:system-ui,sans-serif; }
 
-  /* Tall scroll container — taller = slower, smoother scrub */
+  /* Contenedor de scroll alto — más alto = scrub más lento y suave */
   #sf-container { height:500vh; background:var(--bg); }
-  /* Sticky stage pins the media while the container scrolls past */
+  /* El escenario sticky fija el medio mientras el contenedor pasa por detrás */
   #sf-stage { position:sticky; top:0; height:100vh; overflow:hidden; }
 
   #sf-media { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 
-  /* legibility scrim so text stays readable over the film */
+  /* scrim de legibilidad para que el texto se mantenga legible sobre el video */
   #sf-scrim { position:absolute; inset:0; pointer-events:none;
     background:linear-gradient(to right, rgba(0,0,0,.6) 0%, rgba(0,0,0,.2) 35%, transparent 60%); }
 
-  /* sections */
+  /* secciones */
   .sf-section { position:absolute; inset:0; display:flex; align-items:center;
     opacity:0; transition:opacity .1s linear; pointer-events:none; }
   .sf-section[data-side="left"]  { justify-content:flex-start; padding:0 2rem; }
@@ -51,7 +53,7 @@ One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp
   .sf-section h1 { font-size:clamp(2.5rem,8vw,6rem); }
   .sf-section h2 { font-size:clamp(2rem,6vw,4.5rem); }
 
-  /* loading overlay */
+  /* overlay de carga */
   #sf-overlay { position:absolute; inset:0; z-index:10; background:var(--bg);
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem;
     transition:opacity .5s; }
@@ -59,7 +61,7 @@ One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp
   #sf-bar { height:100%; width:0%; background:var(--accent); border-radius:99px; transition:width .2s; }
   #sf-loading-label { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:rgba(255,255,255,.4); }
 
-  /* progress bar */
+  /* barra de progreso */
   #sf-progress { position:absolute; bottom:0; left:0; right:0; height:1px; background:rgba(255,255,255,.05); }
   #sf-progress > div { height:100%; width:0%; background:color-mix(in srgb, var(--accent) 50%, transparent); }
 
@@ -79,17 +81,17 @@ One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp
       </video>
       <div id="sf-scrim"></div>
 
-      <!-- Sections: data-start / data-end are progress 0..1 -->
-      <div class="sf-section" data-side="left"  data-start="-0.04" data-end="0.24"><h1>Your headline.</h1></div>
-      <div class="sf-section" data-side="right" data-start="0.30"  data-end="0.54"><h2>Second beat.</h2></div>
-      <div class="sf-section" data-side="left"  data-start="0.78"  data-end="1.0"><h2>Ready?</h2></div>
+      <!-- Secciones: data-start / data-end son progreso 0..1 -->
+      <div class="sf-section" data-side="left"  data-start="-0.04" data-end="0.24"><h1>Tu titular.</h1></div>
+      <div class="sf-section" data-side="right" data-start="0.30"  data-end="0.54"><h2>Segundo beat.</h2></div>
+      <div class="sf-section" data-side="left"  data-start="0.78"  data-end="1.0"><h2>¿Listo?</h2></div>
 
       <div id="sf-progress"><div></div></div>
       <div id="sf-dots"></div>
 
       <div id="sf-overlay">
         <div id="sf-bar-track"><div id="sf-bar"></div></div>
-        <p id="sf-loading-label">Loading</p>
+        <p id="sf-loading-label">Cargando</p>
       </div>
     </div>
   </div>
@@ -106,7 +108,7 @@ One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp
     el, start:+el.dataset.start, end:+el.dataset.end,
   }));
 
-  // sectionOpacity / sectionY — fade + subtle parallax over each section's range
+  // opacidad / parallax — fade + traslado sutil a lo largo del rango de cada sección
   function opacityFor(s, p, fade=0.04){
     if (p<=s.start || p>=s.end) return 0;
     if (p < s.start+fade) return (p-s.start)/fade;
@@ -132,14 +134,14 @@ One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp
       d.classList.toggle('active', Math.abs(p-mid) < (s.end-s.start)/2);
     });
   }
-  // coalesce scroll → at most one seek per animation frame
+  // agrupa el scroll → como máximo un seek por frame de animación
   addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(update); }, { passive:true });
 
   // dots
   const dotsWrap = document.getElementById('sf-dots');
   const dots = sections.map((s,i) => {
     const b = document.createElement('button');
-    b.setAttribute('aria-label', 'Go to section ' + (i+1));
+    b.setAttribute('aria-label', 'Ir a la sección ' + (i+1));
     b.onclick = () => {
       const mid=(s.start+s.end)/2, maxScroll=container.offsetHeight-window.innerHeight;
       scrollTo({ top: mid*maxScroll, behavior:'smooth' });
@@ -147,14 +149,14 @@ One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp
     dotsWrap.appendChild(b); return b;
   });
 
-  // readiness + loading bar
+  // listo + barra de carga
   let ready = false;
   function markReady(){ if (video.readyState >= 1 && !ready){ ready = true; bar.style.width='100%';
     setTimeout(()=>{ overlay.style.opacity='0'; overlay.style.pointerEvents='none'; }, 500); } }
   ['loadedmetadata','canplay','canplaythrough'].forEach(e => video.addEventListener(e, markReady));
   const poll = setInterval(()=>{ if (video.readyState>=1){ markReady(); clearInterval(poll); } }, 200);
 
-  // perceived progress: ease to 90% then markReady jumps to 100%
+  // progreso percibido: avanza hasta 90% y luego markReady salta a 100%
   const t0 = performance.now();
   (function tick(){ const pct = Math.min((performance.now()-t0)/1200*90, 90);
     if (!ready) bar.style.width = pct + '%'; if (pct < 90 && !ready) requestAnimationFrame(tick); })();
@@ -168,25 +170,25 @@ One `.mp4`, seeked on scroll. Save as `index.html`, put your video at `./hero.mp
 
 ---
 
-## Technique B — Frame sequence (canvas)
+## Técnica B — Secuencia de frames (canvas)
 
-Smoothest, especially on mobile. Extract frames first with `scripts/extract-frames.sh`, host them
-(e.g. `./frames/0001.jpg`). Reuse the **same CSS** as Technique A — only swap the media element and
-the `<script>`.
+Lo más suave, especialmente en móvil. Extrae los frames primero con `scripts/extract-frames.sh`,
+hospédalos (p. ej. `./frames/0001.jpg`). Reutiliza el **mismo CSS** de la Técnica A — solo cambia el
+elemento del medio y el `<script>`.
 
-Replace the `<video>` with a canvas:
+Reemplaza el `<video>` por un canvas:
 
 ```html
 <canvas id="sf-media" aria-hidden></canvas>
 ```
 
-And use this engine (set `FRAME_COUNT` to the number the extract script printed):
+Y usa este motor (pon `FRAME_COUNT` con el número que imprimió el script de extracción):
 
 ```html
 <script>
 (function () {
-  const FRAME_COUNT = 242; // ← from extract-frames.sh
-  const frameUrl = (i) => `./frames/${String(i+1).padStart(4,'0')}.jpg`; // 0-indexed → 1-indexed file
+  const FRAME_COUNT = 242; // ← desde extract-frames.sh
+  const frameUrl = (i) => `./frames/${String(i+1).padStart(4,'0')}.jpg`; // índice 0 → archivo 1-indexado
 
   const clamp = (v,a,b) => Math.min(Math.max(v,a),b);
   const container = document.getElementById('sf-container');
@@ -206,7 +208,7 @@ And use this engine (set `FRAME_COUNT` to the number the extract script printed)
 
   function draw(index){
     let idx = index;
-    if (!isLoaded(idx)){ // fall back to nearest loaded frame so scrubbing never stalls
+    if (!isLoaded(idx)){ // cae al frame cargado más cercano para que el scrubbing nunca se trabe
       let found = -1;
       for (let d=1; d<FRAME_COUNT; d++){
         if (idx-d>=0 && isLoaded(idx-d)){ found=idx-d; break; }
@@ -219,7 +221,7 @@ And use this engine (set `FRAME_COUNT` to the number the extract script printed)
     lastDrawn = idx;
   }
 
-  // progressive batch loading; first image sizes the canvas + reveals the overlay
+  // carga progresiva por lotes; la primera imagen dimensiona el canvas + revela el overlay
   function loadOne(i){
     const img = new Image(); img.decoding = 'async';
     if (i === 0) img.onload = () => {
@@ -256,7 +258,7 @@ And use this engine (set `FRAME_COUNT` to the number the extract script printed)
 
   const dotsWrap = document.getElementById('sf-dots');
   const dots = sections.map((s,i)=>{ const b=document.createElement('button');
-    b.setAttribute('aria-label','Go to section '+(i+1));
+    b.setAttribute('aria-label','Ir a la sección '+(i+1));
     b.onclick=()=>{ const mid=(s.start+s.end)/2, m=container.offsetHeight-window.innerHeight;
       scrollTo({top:mid*m,behavior:'smooth'}); };
     dotsWrap.appendChild(b); return b; });
@@ -268,9 +270,10 @@ And use this engine (set `FRAME_COUNT` to the number the extract script printed)
 
 ---
 
-## Defining sections
+## Definir secciones
 
-Each `.sf-section` declares `data-start` / `data-end` (progress 0→1) and `data-side`
-(`left` / `right` / `center`). Tune the ranges so sections don't overlap, alternate sides so text
-never covers the video's subject, and put the hero slightly negative (`-0.04`) so it's fully visible
-at the very top. More sections or a longer clip → increase `#sf-container` height beyond `500vh`.
+Cada `.sf-section` declara `data-start` / `data-end` (progreso 0→1) y `data-side`
+(`left` / `right` / `center`). Ajusta los rangos para que las secciones no se solapen, alterna los
+lados para que el texto nunca tape al sujeto del video, y pon el hero ligeramente negativo (`-0.04`)
+para que se vea completo justo arriba del todo. Más secciones o un clip más largo → aumenta el alto
+de `#sf-container` por encima de `500vh`.

@@ -1,81 +1,83 @@
-# 🎬 ScrollFilm — Claude Code Skill
+# 🎬 ScrollFilm — Skill de Claude Code
 
-> Build Apple-style **scroll-driven video** landing pages with Claude, in one prompt.
+> Crea landings con **video controlado por scroll** estilo Apple usando Claude, en un solo prompt.
 
-ScrollFilm is the effect where **scrolling drives a video timeline**: as the user scrolls down, a
-full-screen video advances frame by frame; scrolling up rewinds it. Apple popularized it on its
-product pages (iPhone, MacBook Pro). The technical name is *scroll scrubbing*.
+ScrollFilm es el efecto donde **el scroll controla la línea de tiempo de un video**: al hacer scroll
+hacia abajo, un video a pantalla completa avanza fotograma a fotograma; al subir, retrocede. Apple lo
+popularizó en sus páginas de producto (iPhone, MacBook Pro). El término técnico es *scroll scrubbing*.
 
-This is a [Claude Code](https://claude.com/claude-code) skill. Once installed, just ask Claude:
+Esta es una skill de [Claude Code](https://claude.com/claude-code). Una vez instalada, solo pídele a
+Claude:
 
-> "Make me a ScrollFilm with this video"
+> "Hazme un ScrollFilm con este video"
 
-…and it generates the **complete, production-grade pattern** — not a toy demo.
+…y genera el **patrón completo y de calidad de producción** — no una demo de juguete.
 
-## ✨ What it generates
+## ✨ Qué genera
 
-The full pattern, with every piece that makes it feel premium:
+El patrón completo, con cada pieza que lo hace sentir premium:
 
-- **Scrubbing engine** — scroll progress mapped onto the video timeline
-- **Loading overlay** with an animated progress bar (perceived-performance trick)
-- **Text sections** that fade in/out with subtle parallax as you scroll
-- **Left/right alternation** so text never covers the video's subject
-- **Navigation dots** with click-to-scroll
-- **Progress bar** + sticky **navbar**
+- **Motor de scrubbing** — el progreso del scroll mapeado sobre la línea de tiempo del video
+- **Overlay de carga** con barra de progreso animada (truco de rendimiento percibido)
+- **Secciones de texto** que aparecen y desaparecen con fade y sutil parallax al scrollear
+- **Alternancia izquierda/derecha** para que el texto nunca tape al sujeto del video
+- **Dots de navegación** con click-to-scroll
+- **Barra de progreso** + **navbar** fijo
 
-## 🧰 Works with your stack & your media
+## 🧰 Funciona con tu stack y tu medio
 
 | | |
 |---|---|
-| **Stacks** | Vanilla HTML/CSS/JS **and** React/Next.js |
-| **Techniques** | Video scrubbing (`video.currentTime`) **and** frame sequence (canvas + JPGs) — the skill picks the right one, or you choose |
-| **Includes** | An `ffmpeg` script to extract frames from any `.mp4` |
+| **Stacks** | Vanilla HTML/CSS/JS **y** React/Next.js |
+| **Técnicas** | Scrubbing de video (`video.currentTime`) **y** secuencia de frames (canvas + JPGs) — la skill elige la correcta, o eliges tú |
+| **Incluye** | Un script de `ffmpeg` para extraer frames de cualquier `.mp4` |
 
-The skill explains the trade-off (video = quick & desktop-first; frames = buttery smooth, great on
-mobile/iOS) and picks accordingly.
+La skill explica el trade-off (video = rápido y escritorio primero; frames = suavísimo, ideal en
+móvil/iOS) y elige en consecuencia.
 
-## 📦 Install
+## 📦 Instalación
 
 ```bash
 npx skills add valladxres/scrollfilm-skill
 ```
 
-Or download the latest `.skill` from [Releases](../../releases) and install it in Claude Code.
+O descarga el último `.skill` desde [Releases](../../releases) e instálalo en Claude Code.
 
-## 🚀 Use
+## 🚀 Uso
 
-After installing, just describe what you want:
+Después de instalarla, solo describe lo que quieres:
 
 ```
-Make me a ScrollFilm with hero.mp4 — navy background, gold accent,
-three text sections: a headline, a feature, and a CTA.
+Hazme un ScrollFilm con hero.mp4 — fondo navy, acento dorado,
+tres secciones de texto: un titular, una característica y un CTA.
 ```
 
-Claude reads the skill, picks video vs. frames, and writes the full page adapted to your brand.
+Claude lee la skill, elige video vs. frames y escribe la página completa adaptada a tu marca.
 
-## 📁 What's inside
+## 📁 Qué incluye
 
 ```
 scrollfilm-skill/
-├── SKILL.md                  # the skill: technique decision + pattern anatomy + gotchas
+├── SKILL.md                  # la skill: decisión de técnica + anatomía del patrón + gotchas
 ├── references/
-│   ├── vanilla.md            # complete HTML/CSS/JS (video + frames)
-│   └── react-nextjs.md       # complete React/Next.js (video + frames)
+│   ├── vanilla.md            # HTML/CSS/JS completo (video + frames)
+│   └── react-nextjs.md       # React/Next.js completo (video + frames)
 └── scripts/
-    └── extract-frames.sh     # ffmpeg → frame sequence
+    └── extract-frames.sh     # ffmpeg → secuencia de frames
 ```
 
-## 🧪 Battle-tested
+## 🧪 Probada en batalla
 
-The reference implementations are derived from two real production landing pages — one video-based,
-one frame-based — so the code is proven, not theoretical. It even bakes in the hard-won gotchas
-(iOS throttles video seeking → prefer frames on mobile; `requestAnimationFrame` throttling;
-`readyState`-based readiness; `prefers-reduced-motion`; ffmpeg JPG export).
+Las implementaciones de referencia derivan de dos landings reales en producción — una basada en
+video y otra en frames — así que el código está probado, no es teoría. Incluso trae horneados los
+gotchas ganados a pulso (iOS limita el seek de video → preferir frames en móvil; throttling con
+`requestAnimationFrame`; detección de "listo" basada en `readyState`; `prefers-reduced-motion`;
+exportación JPG con ffmpeg).
 
-## 📜 License
+## 📜 Licencia
 
 MIT © Aaron Valladares
 
 ---
 
-Made by [@valladxres](https://github.com/valladxres) · Built with [Claude Code](https://claude.com/claude-code)
+Hecho por [@valladxres](https://github.com/valladxres) · Construido con [Claude Code](https://claude.com/claude-code)
